@@ -20,7 +20,7 @@ from config import COMPANIES
 
 rag_instance: SecRAG = None
 
-# Rate limiting: max requests per IP per minute
+# Rate limiting: max requests per IP per day (24 hour window)
 RATE_LIMIT = int(os.getenv("RATE_LIMIT", "3"))
 rate_tracker: dict[str, list[float]] = defaultdict(list)
 

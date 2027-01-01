@@ -1,14 +1,18 @@
 # SEC Filings RAG
 
-A retrieval-augmented generation (RAG) system that lets you ask natural language questions about SEC 10-K filings. Every answer is grounded in real filings with citations.
+I built a retrieval-augmented generation (RAG) system that lets you ask natural language questions about SEC 10-K filings. Every answer is grounded in real filings with citations.
+
+Live demo: https://sec-filings-rag-pi.vercel.app (frontend on Vercel, API on Render free plan)
+
+![SEC Filings RAG chat UI](docs/screenshot.png)
 
 ## What it does
 
-- Pulls 10-K annual reports from SEC EDGAR for 10 major companies (Apple, Tesla, NVIDIA, Meta, Microsoft, Amazon, Google, JPMorgan, J&J, Walmart)
-- Chunks and embeds filings into a vector database (ChromaDB)
-- Retrieves relevant sections using semantic search
-- Generates grounded answers with citations to specific filings
-- Chat-style frontend with company filtering and source pills
+- I pull 10-K annual reports from SEC EDGAR for 10 major companies (Apple, Tesla, NVIDIA, Meta, Microsoft, Amazon, Google, JPMorgan, J&J, Walmart)
+- I chunk and embed filings into a vector database (ChromaDB)
+- I retrieve relevant sections using semantic search
+- I generate grounded answers with citations to specific filings
+- The chat frontend has company filtering and source pills
 
 ## Stack
 
@@ -17,6 +21,8 @@ A retrieval-augmented generation (RAG) system that lets you ask natural language
 **Frontend:** Next.js, TypeScript, Tailwind CSS
 
 **Data:** SEC EDGAR API (free, public)
+
+**Model:** Claude Haiku for answer generation
 
 ## Setup
 
@@ -28,7 +34,7 @@ A retrieval-augmented generation (RAG) system that lets you ask natural language
 ### Backend
 
 ```bash
-cd sec-rag
+cd sec-filings-rag
 python -m venv .venv
 source .venv/bin/activate  # or .venv\Scripts\activate on Windows
 pip install -r requirements.txt
@@ -46,7 +52,7 @@ python embed.py
 python api.py
 ```
 
-API runs at http://localhost:8000. Interactive docs at http://localhost:8000/docs.
+The API runs at http://localhost:8000. Interactive docs are at http://localhost:8000/docs.
 
 ### Frontend
 
@@ -56,15 +62,27 @@ npm install
 npm run dev
 ```
 
-Frontend runs at http://localhost:3000.
+The frontend runs at http://localhost:3000.
 
 ### Docker (backend only)
 
 ```bash
 # Build (after running ingest.py and embed.py locally)
-docker build -t sec-rag .
-docker run -p 8000:8000 -e ANTHROPIC_API_KEY=your-key sec-rag
+docker build -t sec-filings-rag .
+docker run -p 8000:8000 -e ANTHROPIC_API_KEY=your-key sec-filings-rag
 ```
+
+## Deployment and cost controls
+
+I deploy the API as a Docker service on Render's free plan (`render.yaml` sets `runtime: docker` and `plan: free`). That instance has 512 MB of RAM. Query embeddings use Chroma's ONNX MiniLM model, which keeps memory low enough to fit on that plan.
+
+I added a few limits so a public demo does not run up a large bill:
+
+- Each visitor can ask 3 questions per day. `api.py` tracks this by IP address. The default comes from `RATE_LIMIT` (3), and the window is 24 hours.
+- Repeat questions are stored in an in-memory cache of up to 200 answers. If the same question and ticker pair comes in again, I return the cached answer and skip another model call.
+- I estimate spend from token usage and stop new generations when spend reaches `SPEND_LIMIT` (default $4.00). Cached answers can still be returned after that.
+
+The rate limit counters, cache, and spend total live in memory, so they reset if the Render service restarts or spins down.
 
 ## API Endpoints
 
@@ -80,7 +98,7 @@ docker run -p 8000:8000 -e ANTHROPIC_API_KEY=your-key sec-rag
 ```bash
 curl -X POST http://localhost:8000/ask \
   -H "Content-Type: application/json" \
-  -d '{"question": "What are Apple biggest risk factors?", "ticker": "AAPL"}'
+  -d "{\"question\": \"What are Apple's biggest risk factors?\", \"ticker\": \"AAPL\"}"
 ```
 
 ## Evaluation
@@ -94,7 +112,7 @@ Current results (top_k=12, no filter):
 ## Project structure
 
 ```
-sec-rag/
+sec-filings-rag/
   config.py          # Company list, settings
   ingest.py          # Pull + clean SEC filings
   embed.py           # Chunk + embed into ChromaDB
@@ -107,3 +125,7 @@ sec-rag/
     vectordb/        # ChromaDB vector store
     raw/             # Raw HTML (git-ignored)
 ```
+
+## License
+
+MIT. See [LICENSE](LICENSE).
