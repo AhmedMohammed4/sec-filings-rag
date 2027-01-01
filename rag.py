@@ -9,7 +9,7 @@ import time
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
 import chromadb
-from sentence_transformers import SentenceTransformer
+from chromadb.utils.embedding_functions import ONNXMiniLM_L6_V2
 from anthropic import Anthropic
 from dotenv import load_dotenv
 
@@ -28,12 +28,19 @@ Rules:
 - Keep answers under 400 words."""
 
 
+def _embeddings_to_list(vectors) -> list:
+    """Convert embedding function output to the nested lists Chroma expects."""
+    return [v.tolist() if hasattr(v, "tolist") else list(v) for v in vectors]
+
+
 class SecRAG:
     SYSTEM_PROMPT = SYSTEM_PROMPT
 
     def __init__(self):
         print("Loading embedding model...")
-        self.embedder = SentenceTransformer("all-MiniLM-L6-v2")
+        # Same all-MiniLM-L6-v2 weights as the stored index, via ONNX Runtime
+        # (no PyTorch). Query vectors match the existing Chroma collection.
+        self.embedder = ONNXMiniLM_L6_V2(preferred_providers=["CPUExecutionProvider"])
 
         self.db = chromadb.PersistentClient(path=DB_PATH)
         self.collection = self.db.get_collection("sec_filings")
@@ -59,7 +66,7 @@ class SecRAG:
         return (input_tokens * 0.80 / 1_000_000) + (output_tokens * 4.00 / 1_000_000)
 
     def retrieve(self, query: str, n_results: int = TOP_K, ticker: str = None) -> list[dict]:
-        query_embedding = self.embedder.encode([query]).tolist()
+        query_embedding = _embeddings_to_list(self.embedder([query]))
 
         where_filter = None
         if ticker:

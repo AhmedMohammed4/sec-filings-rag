@@ -8,7 +8,7 @@ import time
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
 import chromadb
-from sentence_transformers import SentenceTransformer
+from chromadb.utils.embedding_functions import ONNXMiniLM_L6_V2
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -129,7 +129,10 @@ def evaluate_retrieval(embedder, collection, top_k: int, use_filter: bool) -> di
     per_question = []
 
     for test in TEST_SET:
-        query_embedding = embedder.encode([test["question"]]).tolist()
+        query_embedding = [
+            v.tolist() if hasattr(v, "tolist") else list(v)
+            for v in embedder([test["question"]])
+        ]
 
         where_filter = None
         if use_filter:
@@ -186,7 +189,7 @@ def evaluate_retrieval(embedder, collection, top_k: int, use_filter: bool) -> di
 
 def main():
     print("Loading embedding model...")
-    embedder = SentenceTransformer("all-MiniLM-L6-v2")
+    embedder = ONNXMiniLM_L6_V2(preferred_providers=["CPUExecutionProvider"])
     db = chromadb.PersistentClient(path=DB_PATH)
     collection = db.get_collection("sec_filings")
 

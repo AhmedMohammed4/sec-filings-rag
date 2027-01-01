@@ -12,7 +12,7 @@ A retrieval-augmented generation (RAG) system that lets you ask natural language
 
 ## Stack
 
-**Backend:** Python, FastAPI, ChromaDB, Sentence-Transformers
+**Backend:** Python, FastAPI, ChromaDB, ONNX Runtime (all-MiniLM-L6-v2)
 
 **Frontend:** Next.js, TypeScript, Tailwind CSS
 
