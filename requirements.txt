@@ -1,10 +1,13 @@
-anthropic
-beautifulsoup4
-chromadb
-fastapi
-lxml
-python-dotenv
-requests
-sentence-transformers
-tqdm
-uvicorn
+anthropic==2.25.0
+beautifulsoup4==4.15.0
+chromadb==1.5.9
+fastapi==0.170.9
+lxml==6.2.1
+onnxruntime==1.32.0
+python-dotenv==1.2.5
+# chromadb 1.5.9's ONNX MiniLM embedder still calls Tokenizer.enable_truncation,
+# which tokenizers 1.0 removed. Keep the last 0.x release that works.
+tokenizers==0.23.3
+requests==2.34.2
+tqdm==4.70.2
+uvicorn==0.58.0

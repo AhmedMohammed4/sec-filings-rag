@@ -4,7 +4,7 @@ import os
 import json
 import re
 import chromadb
-from sentence_transformers import SentenceTransformer
+from chromadb.utils.embedding_functions import ONNXMiniLM_L6_V2
 from tqdm import tqdm
 from config import CLEAN_DIR
 
@@ -17,6 +17,11 @@ CHUNK_CHARS = CHUNK_SIZE * CHAR_PER_TOKEN
 OVERLAP_CHARS = CHUNK_OVERLAP * CHAR_PER_TOKEN
 
 DB_PATH = "data/vectordb"
+
+
+def _embeddings_to_list(vectors) -> list:
+    """Convert embedding function output to the nested lists Chroma expects."""
+    return [v.tolist() if hasattr(v, "tolist") else list(v) for v in vectors]
 
 
 def parse_metadata_header(text: str) -> tuple[dict, str]:
@@ -64,7 +69,7 @@ def chunk_text(text: str, chunk_chars: int, overlap_chars: int) -> list[str]:
 def main():
     # Load embedding model
     print("Loading embedding model (all-MiniLM-L6-v2)...")
-    model = SentenceTransformer("all-MiniLM-L6-v2")
+    model = ONNXMiniLM_L6_V2(preferred_providers=["CPUExecutionProvider"])
 
     # Set up ChromaDB
     client = chromadb.PersistentClient(path=DB_PATH)
@@ -109,7 +114,7 @@ def main():
                 continue
 
             # Generate embeddings in batch
-            embeddings = model.encode(chunks, show_progress_bar=False).tolist()
+            embeddings = _embeddings_to_list(model(chunks))
 
             # Prepare data for ChromaDB
             ids = [f"{ticker_val}_{form}_{filing_date}_chunk_{i}" for i in range(len(chunks))]
@@ -143,7 +148,7 @@ def main():
     # Quick sanity check - test a query
     print("\n--- Sanity check ---")
     test_query = "What are the biggest risk factors?"
-    query_embedding = model.encode([test_query]).tolist()
+    query_embedding = _embeddings_to_list(model([test_query]))
     results = collection.query(
         query_embeddings=query_embedding,
         n_results=3,
